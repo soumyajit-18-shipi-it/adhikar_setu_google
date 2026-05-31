@@ -5,10 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useEffect, useState } from 'react';
-import { SCHEMES as MOCK_SCHEMES } from '@/lib/mock-data';
 import { useRouter } from 'next/navigation';
 import { useProfile } from '@/hooks/useProfile';
-import { matchSchemes, type ProfilePayload } from '@/services/api';
+import { matchSchemes, saveReportDownload, type ProfilePayload } from '@/services/api';
 import {
   CheckCircle2, XCircle, AlertCircle, Filter, Search,
   IndianRupee, ExternalLink, ChevronRight, TrendingUp, Award, Calculator
@@ -59,12 +58,16 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { profile, matchResult, setMatchResult } = useProfile();
+  const { profile, matchResult, setMatchResult, workspaceReady, workspaceId } = useProfile();
   const router = useRouter();
   const [schemes, setSchemes] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>(null);
 
   useEffect(() => {
+    if (!workspaceReady) {
+      return;
+    }
+
     if (!profile) {
       router.push('/profile');
       return;
@@ -83,17 +86,16 @@ export default function DashboardPage() {
         setSchemes(res.schemes || []);
       } catch (e) {
         console.error(e);
-        setError('Failed to load matched schemes. Using demo data.');
-        // fallback to mock schemes so demo works
-        setSchemes(MOCK_SCHEMES as any[]);
-        setSummary({ total_schemes: MOCK_SCHEMES.length, eligible_count: MOCK_SCHEMES.filter((s: any) => s.eligibilityStatus === 'eligible').length });
+        setError('Failed to load matched schemes from the backend.');
+        setSchemes([]);
+        setSummary(null);
       } finally {
         if (mounted) setLoading(false);
       }
     }
     load();
     return () => { mounted = false; };
-  }, [profile]);
+  }, [profile, workspaceReady]);
 
   const filtered = schemes.filter((s) => {
     const matchStatus = filter === 'all' || s.eligibilityStatus === filter;
@@ -105,6 +107,19 @@ export default function DashboardPage() {
   const eligible = schemes.filter((s) => s.eligibilityStatus === 'eligible').length;
   const partial = schemes.filter((s) => s.eligibilityStatus === 'partial').length;
   const totalBenefit = schemes.filter((s) => s.eligibilityStatus === 'eligible').reduce((sum, s) => sum + (s.potentialBenefit || 0), 0);
+
+  if (!workspaceReady) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <div className="gradient-hero">
+          <Navbar />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-white/70">
+            Preparing your workspace…
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -126,6 +141,15 @@ export default function DashboardPage() {
                   Calculate Savings
                 </Button>
               </Link>
+              <Button
+                variant="outline"
+                className="border-white/20 bg-white/10 text-white hover:bg-white/20 gap-2"
+                disabled={!workspaceId}
+                onClick={() => workspaceId && saveReportDownload(`/api/reports/workspaces/${encodeURIComponent(workspaceId)}/eligibility`, 'eligibility-report.pdf')}
+              >
+                <Award size={16} />
+                Download PDF
+              </Button>
             </div>
           </div>
         </div>

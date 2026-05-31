@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/navbar';
 import { Button } from '@/components/ui/button';
@@ -9,15 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { getSectors, getDistricts, matchSchemes } from '@/services/api';
 import { useProfile } from '@/hooks/useProfile';
-import DEMO_PROFILES from '@/data/demoProfiles';
-import { SECTORS as MOCK_SECTORS, TELANGANA_DISTRICTS as MOCK_DISTRICTS } from '@/lib/mock-data';
 import { Building2, MapPin, Users, IndianRupee, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function ProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const { setProfile, setMatchResult } = useProfile();
+  const { data: session, status } = useSession();
+  const { setProfile, setMatchResult, workspaceReady, authReady } = useProfile();
   const [form, setForm] = useState({
     businessName: '',
     sector: '',
@@ -33,24 +33,36 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let mounted = true;
-    getSectors().then((s) => mounted && setSectors(s)).catch(() => setSectors(MOCK_SECTORS));
-    getDistricts().then((d) => mounted && setDistricts(d)).catch(() => setDistricts(MOCK_DISTRICTS));
-    return () => { mounted = false; };
-  }, []);
+    console.info('[profile] session status', status);
+    console.info('[profile] session data', session);
+    console.info('[profile] auth/workspace ready', { authReady, workspaceReady });
+    getSectors().then((s) => mounted && setSectors(s)).catch((error) => console.error('Failed to load sectors', error));
+    getDistricts().then((d) => mounted && setDistricts(d)).catch((error) => console.error('Failed to load districts', error));
+    return () => {
+      mounted = false;
+    };
+  }, [session, status, authReady, workspaceReady]);
 
-  function _mapTurnoverToNumber(val: string): number {
+  function mapTurnoverToNumber(val: string): number {
     switch (val) {
-      case 'under-5l': return 250000;
-      case '5l-25l': return 1500000;
-      case '25l-1cr': return 2500000;
-      case '1cr-5cr': return 3000000;
-      case '5cr-10cr': return 7000000;
-      case 'above-10cr': return 20000000;
-      default: return 0;
+      case 'under-5l':
+        return 250000;
+      case '5l-25l':
+        return 1500000;
+      case '25l-1cr':
+        return 2500000;
+      case '1cr-5cr':
+        return 3000000;
+      case '5cr-10cr':
+        return 7000000;
+      case 'above-10cr':
+        return 20000000;
+      default:
+        return 0;
     }
   }
 
-  function _mapEmployeesToNumber(val: string): number {
+  function mapEmployeesToNumber(val: string): number {
     if (val.includes('-')) return parseInt(val.split('-')[0], 10);
     if (val === 'above-250') return 300;
     return parseInt(val, 10) || 0;
@@ -58,13 +70,17 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!workspaceReady) {
+      console.warn('[profile] submit blocked because workspaceReady is false');
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
         business_name: form.businessName,
         sector: form.sector,
-        annual_turnover: _mapTurnoverToNumber(form.annualTurnover),
-        employees: _mapEmployeesToNumber(form.employees),
+        annual_turnover: mapTurnoverToNumber(form.annualTurnover),
+        employees: mapEmployeesToNumber(form.employees),
         gst_registered: form.gstRegistered === 'yes',
         exporter: form.exporter === 'yes',
         women_owned: form.womenOwned === 'yes',
@@ -74,18 +90,17 @@ export default function ProfilePage() {
       setProfile(payload);
       const res = await matchSchemes(payload);
       setMatchResult(res);
+      console.info('[profile] matched schemes result', res);
       router.push('/dashboard');
     } catch (err) {
-      // simple error handling
       console.error(err);
-      alert('Failed to analyze profile. Please try again.');
+      alert('Failed to analyze profile from the backend. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const isComplete = Object.values(form).every(Boolean);
-
   const completedFields = Object.values(form).filter(Boolean).length;
   const progress = (completedFields / 8) * 100;
 
@@ -108,20 +123,14 @@ export default function ProfilePage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Form */}
           <div className="lg:col-span-2">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              {/* Progress bar */}
               <div className="h-1.5 bg-slate-100">
-                <div
-                  className="h-full bg-[hsl(215,80%,28%)] transition-all duration-500 ease-out"
-                  style={{ width: `${progress}%` }}
-                />
+                <div className="h-full bg-[hsl(215,80%,28%)] transition-all duration-500 ease-out" style={{ width: `${progress}%` }} />
               </div>
 
               <form onSubmit={handleSubmit} className="p-8">
                 <div className="space-y-6">
-                  {/* Business Name */}
                   <div className="space-y-2">
                     <Label htmlFor="businessName" className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                       <Building2 size={14} className="text-slate-400" />
@@ -137,22 +146,22 @@ export default function ProfilePage() {
                     />
                   </div>
 
-                  {/* Sector */}
                   <div className="space-y-2">
                     <Label className="text-sm font-semibold text-slate-700">Sector / Industry</Label>
                     <Select value={form.sector} onValueChange={(v) => setForm({ ...form, sector: v })}>
                       <SelectTrigger className="h-11 border-slate-200 focus:border-[hsl(215,80%,28%)]">
-                          <SelectValue placeholder="Select your sector" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sectors.map((s) => (
-                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                          ))}
-                        </SelectContent>
+                        <SelectValue placeholder="Select your sector" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sectors.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
 
-                  {/* Turnover & Employees */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
@@ -195,7 +204,6 @@ export default function ProfilePage() {
                     </div>
                   </div>
 
-                  {/* Yes/No questions */}
                   <div className="space-y-4">
                     <Label className="text-sm font-semibold text-slate-700">Additional Details</Label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -228,7 +236,6 @@ export default function ProfilePage() {
                     </div>
                   </div>
 
-                  {/* District */}
                   <div className="space-y-2">
                     <Label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                       <MapPin size={14} className="text-slate-400" />
@@ -240,17 +247,18 @@ export default function ProfilePage() {
                       </SelectTrigger>
                       <SelectContent>
                         {districts.map((d) => (
-                          <SelectItem key={d} value={d}>{d}</SelectItem>
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {/* Submit */}
                   <div className="pt-2">
                     <Button
                       type="submit"
-                      disabled={!isComplete || loading}
+                      disabled={!isComplete || loading || !workspaceReady}
                       className="w-full h-12 bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white font-bold text-base gap-2 disabled:opacity-50"
                     >
                       {loading ? (
@@ -265,48 +273,17 @@ export default function ProfilePage() {
                         </>
                       )}
                     </Button>
-                    <div className="mt-3 flex items-center gap-2">
-                      <select
-                        aria-label="Choose demo profile"
-                        className="h-9 rounded border-slate-200"
-                        onChange={(e) => {
-                          const idx = Number(e.target.value);
-                          const demo = DEMO_PROFILES[idx];
-                          if (!demo) return;
-                          setForm({
-                            businessName: demo.business_name,
-                            sector: demo.sector,
-                            annualTurnover: '25l-1cr',
-                            employees: '21-50',
-                            gstRegistered: demo.gst_registered ? 'yes' : 'no',
-                            exporter: demo.exporter ? 'yes' : 'no',
-                            womenOwned: demo.women_owned ? 'yes' : 'no',
-                            district: demo.district,
-                          });
-                        }}
-                      >
-                        <option value="0">Load Demo Profile</option>
-                        {DEMO_PROFILES.map((d, i) => (
-                          <option key={i} value={i}>{d.business_name}</option>
-                        ))}
-                      </select>
-                      <Button type="button" variant="ghost" onClick={() => {
-                        // quick fallback: populate first demo
-                        const demo = DEMO_PROFILES[0];
-                        setForm({
-                          businessName: demo.business_name,
-                          sector: demo.sector,
-                          annualTurnover: '25l-1cr',
-                          employees: '21-50',
-                          gstRegistered: demo.gst_registered ? 'yes' : 'no',
-                          exporter: demo.exporter ? 'yes' : 'no',
-                          womenOwned: demo.women_owned ? 'yes' : 'no',
-                          district: demo.district,
-                        });
-                      }}>
-                        Load Demo
-                      </Button>
+                    <div className="mt-3 text-xs text-slate-400">
+                      Your profile is stored in the backend workspace after matching.
                     </div>
+                    {!workspaceReady && (
+                      <p className="text-xs text-slate-400 text-center mt-2">
+                        Preparing your workspace…
+                        <span className="block mt-1">session: {status}</span>
+                        <span className="block">authReady: {String(authReady)}</span>
+                        <span className="block">workspaceReady: {String(workspaceReady)}</span>
+                      </p>
+                    )}
                     {!isComplete && (
                       <p className="text-xs text-slate-400 text-center mt-2">
                         Please fill all fields to continue ({8 - completedFields} remaining)
@@ -318,9 +295,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Sidebar */}
           <div className="space-y-5">
-            {/* Progress */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
               <h3 className="font-semibold text-slate-900 mb-4">Profile Completion</h3>
               <div className="space-y-2 mb-4">
@@ -329,10 +304,7 @@ export default function ProfilePage() {
                   <span className="font-semibold text-[hsl(215,80%,28%)]">{Math.round(progress)}%</span>
                 </div>
                 <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[hsl(215,80%,28%)] rounded-full transition-all duration-500"
-                    style={{ width: `${progress}%` }}
-                  />
+                  <div className="h-full bg-[hsl(215,80%,28%)] rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
                 </div>
               </div>
               <div className="space-y-2">
@@ -347,19 +319,13 @@ export default function ProfilePage() {
                   district: 'District',
                 }).map(([key, label]) => (
                   <div key={key} className="flex items-center gap-2 text-sm">
-                    <CheckCircle2
-                      size={14}
-                      className={form[key as keyof typeof form] ? 'text-emerald-500' : 'text-slate-200'}
-                    />
-                    <span className={form[key as keyof typeof form] ? 'text-slate-700' : 'text-slate-400'}>
-                      {label}
-                    </span>
+                    <CheckCircle2 size={14} className={form[key as keyof typeof form] ? 'text-emerald-500' : 'text-slate-200'} />
+                    <span className={form[key as keyof typeof form] ? 'text-slate-700' : 'text-slate-400'}>{label}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Why we ask */}
             <div className="bg-blue-50 rounded-2xl border border-blue-100 p-6">
               <h3 className="font-semibold text-blue-900 mb-3">Why do we ask this?</h3>
               <ul className="space-y-2 text-sm text-blue-700">

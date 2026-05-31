@@ -94,7 +94,7 @@ export default function LandingPage() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <Link href="/profile">
+              <Link href="/auth/signin">
                 <Button
                   size="lg"
                   className="bg-yellow-500 hover:bg-yellow-400 text-blue-900 font-bold text-base h-12 px-8 gap-2 shadow-lg transition-all duration-300"
@@ -103,7 +103,7 @@ export default function LandingPage() {
                   <ArrowRight size={18} />
                 </Button>
               </Link>
-              <Link href="/policymaker">
+              <Link href="/auth/signin">
                 <Button
                   size="lg"
                   variant="outline"
@@ -230,7 +230,7 @@ export default function LandingPage() {
           <p className="text-xl text-white/70 mb-10">
             Join thousands of MSMEs discovering hidden government benefits with Adhikar Setu.
           </p>
-          <Link href="/profile">
+          <Link href="/auth/signin">
             <Button
               size="lg"
               className="bg-yellow-500 hover:bg-yellow-400 text-blue-900 font-bold text-lg h-14 px-10 gap-2 shadow-2xl transition-all duration-300"

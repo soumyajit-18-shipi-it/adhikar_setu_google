@@ -5,21 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useEffect, useState } from 'react';
 import { useProfile } from '@/hooks/useProfile';
-import { calculateLoss, type ProfilePayload } from '@/services/api';
-import { CALCULATOR_DATA as MOCK_CALCULATOR } from '@/lib/mock-data';
+import { calculateLoss, saveReportDownload, type ProfilePayload } from '@/services/api';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, AreaChart, Area,
 } from 'recharts';
 import { IndianRupee, TrendingUp, AlertTriangle, CheckCircle2, ArrowRight, Info } from 'lucide-react';
-
-const SCHEME_ROWS = [
-  { scheme: 'CGTMSE', year1: 120000, year2: 180000, year3: 200000, total: 500000, status: 'eligible' },
-  { scheme: 'PMFME', year1: 200000, year2: 150000, year3: 100000, total: 450000, status: 'eligible' },
-  { scheme: 'ZED Cert', year1: 40000, year2: 40000, year3: 0, total: 80000, status: 'eligible' },
-  { scheme: 'TS-iPASS', year1: 60000, year2: 80000, year3: 110000, total: 250000, status: 'eligible' },
-  { scheme: 'MUDRA', year1: 50000, year2: 50000, year3: 50000, total: 150000, status: 'eligible' },
-];
 
 function formatRupees(val: number) {
   if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
@@ -46,10 +37,11 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export default function CalculatorPage() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
-  const { profile } = useProfile();
+  const { profile, workspaceReady, workspaceId } = useProfile();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!workspaceReady) return;
     if (!profile) return;
     const currentProfile = profile as ProfilePayload;
     let mounted = true;
@@ -62,16 +54,28 @@ export default function CalculatorPage() {
         setError(null);
       } catch (e) {
         console.error(e);
-        setError('Failed to calculate loss — using demo estimates');
-        // fallback to demo data
-        setData(MOCK_CALCULATOR as any);
+        setError('Failed to calculate loss from the backend.');
+        setData(null);
       } finally {
         if (mounted) setLoading(false);
       }
     }
     load();
     return () => { mounted = false; };
-  }, [profile]);
+  }, [profile, workspaceReady]);
+
+  if (!workspaceReady) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <div className="gradient-hero">
+          <Navbar />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-white/70">
+            Preparing your workspace…
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -145,12 +149,23 @@ export default function CalculatorPage() {
               <Info size={14} />
               These are conservative estimates. Actual benefits may vary based on application quality.
             </div>
-            <Link href="/dashboard">
-              <Button size="sm" className="bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white gap-2">
-                View All Schemes
-                <ArrowRight size={14} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!workspaceId}
+                onClick={() => workspaceId && saveReportDownload(`/api/reports/workspaces/${encodeURIComponent(workspaceId)}/loss`, 'loss-report.pdf')}
+                className="border-slate-200 text-slate-700 gap-2"
+              >
+                Download PDF
               </Button>
-            </Link>
+              <Link href="/dashboard">
+                <Button size="sm" className="bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white gap-2">
+                  View All Schemes
+                  <ArrowRight size={14} />
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
 

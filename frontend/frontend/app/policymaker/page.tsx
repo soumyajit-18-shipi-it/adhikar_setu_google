@@ -2,7 +2,7 @@
 import Navbar from '@/components/navbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { getAnalytics } from '@/services/api';
+import { getAnalytics, saveReportDownload } from '@/services/api';
 import { useEffect, useState } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -95,6 +95,15 @@ export default function PolicymakerPage() {
           </Badge>
           <h1 className="text-3xl font-bold text-white mb-2">MSME Exclusion Detector</h1>
           <p className="text-white/70">District-level analytics to identify policy participation gaps across Telangana.</p>
+          <div className="mt-5">
+            <Button
+              variant="outline"
+              className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+              onClick={() => saveReportDownload('/api/reports/policy', 'policy-analytics-report.pdf')}
+            >
+              Download Policy PDF
+            </Button>
+          </div>
         </div>
       </div>
 

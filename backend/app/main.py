@@ -6,11 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api.routes.analytics import router as analytics_router
+from .api.routes.auth import router as auth_router
 from .api.routes.loss import router as loss_router
+from .api.routes.workspaces import router as workspaces_router
+from .api.routes.reports import router as reports_router
 from .api.routes.rejection import router as rejection_router
 from .api.routes.schemes import router as schemes_router
 from .api.routes.meta import router as meta_router
 from .core.config import ALLOW_ORIGIN_REGEX, ALLOWED_ORIGINS, APP_NAME, API_PREFIX
+from .db.session import init_db
 
 
 def create_app() -> FastAPI:
@@ -42,6 +46,13 @@ def create_app() -> FastAPI:
     app.include_router(rejection_router, prefix=API_PREFIX)
     app.include_router(meta_router, prefix=API_PREFIX)
     app.include_router(analytics_router, prefix=API_PREFIX)
+    app.include_router(workspaces_router, prefix=API_PREFIX)
+    app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(reports_router, prefix=API_PREFIX)
+
+    @app.on_event("startup")
+    async def startup_event() -> None:
+        init_db()
 
     @app.get("/")
     async def root() -> dict[str, str]:

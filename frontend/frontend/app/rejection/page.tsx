@@ -4,7 +4,6 @@ import Navbar from '@/components/navbar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { uploadRejection } from '@/services/api';
-import { REJECTION_NOTICE as MOCK_REJECTION } from '@/lib/mock-data';
 import {
   Upload, FileText, Brain, AlertTriangle, CheckCircle2,
   Circle, ChevronDown, ChevronUp, Sparkles, FileWarning, RefreshCw, Info
@@ -76,10 +75,9 @@ export default function RejectionPage() {
                 setError(null);
               } catch (err) {
                 console.error(err);
-                // fallback to mock explanation so demo can continue
-                setResult(MOCK_REJECTION);
-                setAnalyzed(true);
-                setError('Upload failed — using demo explanation');
+                setResult(null);
+                setAnalyzed(false);
+                setError('Upload failed — backend analysis unavailable');
               } finally {
                 setAnalyzing(false);
               }

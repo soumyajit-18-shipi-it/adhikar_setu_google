@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Building2, Menu, X, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useSession, signOut } from 'next-auth/react';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Incentives' },
@@ -17,6 +18,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isLanding = pathname === '/';
+  const { data: session } = useSession();
 
   return (
     <header
@@ -68,20 +70,30 @@ export default function Navbar() {
 
           {/* CTA */}
           <div className="hidden md:flex items-center gap-3">
-            <Link href="/profile">
-              <Button
-                size="sm"
-                className={cn(
-                  'gap-1.5 font-semibold',
-                  isLanding
-                    ? 'bg-[hsl(43,90%,48%)] hover:bg-[hsl(43,90%,42%)] text-[hsl(215,80%,15%)]'
-                    : 'bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white'
-                )}
+            {session?.user ? (
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: '/' })}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Check Eligibility
-                <ChevronRight size={14} />
-              </Button>
-            </Link>
+                Sign out
+              </button>
+            ) : (
+              <Link href="/auth/signin">
+                <Button
+                  size="sm"
+                  className={cn(
+                    'gap-1.5 font-semibold',
+                    isLanding
+                      ? 'bg-[hsl(43,90%,48%)] hover:bg-[hsl(43,90%,42%)] text-[hsl(215,80%,15%)]'
+                      : 'bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white'
+                  )}
+                >
+                  Continue with Google
+                  <ChevronRight size={14} />
+                </Button>
+              </Link>
+            )}
           </div>
 
           {/* Mobile Toggle */}
@@ -114,11 +126,21 @@ export default function Navbar() {
               </Link>
             ))}
             <div className="pt-2 border-t border-slate-100">
-              <Link href="/profile" onClick={() => setMobileOpen(false)}>
-                <Button size="sm" className="w-full bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white">
-                  Check Eligibility
-                </Button>
-              </Link>
+              {session?.user ? (
+                <button
+                  type="button"
+                  onClick={() => signOut({ callbackUrl: '/' })}
+                  className="w-full rounded-md bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700"
+                >
+                  Sign out
+                </button>
+              ) : (
+                <Link href="/auth/signin" onClick={() => setMobileOpen(false)}>
+                  <Button size="sm" className="w-full bg-[hsl(215,80%,28%)] hover:bg-[hsl(215,80%,22%)] text-white">
+                    Continue with Google
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
