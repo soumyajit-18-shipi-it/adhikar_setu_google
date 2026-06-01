@@ -166,8 +166,4 @@ Verify:
 
 ---
 
-# Support
 
-For project documentation and source code, refer to the repository README and API documentation.
-
-AdhikarSetu aims to improve accessibility, transparency, and utilization of government support programs for MSMEs.
